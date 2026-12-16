@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивный снимок по годам</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #333;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background-color: #333;
+        }
+
+        /* --- СТИЛИ ДЛЯ БЕЛЫХ КНОПОК --- */
+        #menu-btn, #home-btn {
+            position: absolute;
+            top: 15px;
+            z-index: 1000;
+            padding: 6px 12px; 
+            background-color: #ffffff; 
+            color: #333333;            
+            border: 1px solid #ccc;    
+            border-radius: 4px;
+            font-size: 13px; 
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: background 0.3s;
+        }
+
+        #menu-btn {
+            right: 15px;
+        }
+
+        #home-btn {
+            right: 95px;
+        }
+
+        #menu-btn:hover, #home-btn:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* --- СТИЛИ ДЛЯ БЕЛОГО МЕНЮ --- */
+        #layer-menu {
+            position: absolute;
+            top: 50px;
+            right: 15px;
+            z-index: 1000;
+            background: #ffffff; 
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            padding: 10px; 
+            width: 180px; 
+            max-height: 80vh;
+            overflow-y: auto;
+            display: none;
+            font-size: 12px; 
+            border: 1px solid #eee;
+        }
+
+        .year-group {
+            margin-bottom: 8px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 6px;
+        }
+        
+        .year-group:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .year-title {
+            font-weight: bold;
+            font-size: 13px; 
+            margin-bottom: 4px;
+            color: #333;
+        }
+
+        .layer-label {
+            display: block;
+            margin-bottom: 2px;
+            cursor: pointer;
+            font-size: 12px; 
+            color: #444;
+        }
+
+        .layer-label input {
+            margin-right: 5px;
+            cursor: pointer;
+            transform: scale(0.9); 
+        }
+
+        /* --- СТИЛИ ДЛЯ ШКАЛЫ NDVI --- */
+        #ndvi-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px 14px 10px;
+            border-radius: 6px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+            border: 1px solid #ddd;
+            width: 460px;
+            max-width: 85vw;
+            display: none;
+            font-size: 11px;
+            color: #333;
+        }
+
+        #ndvi-legend .legend-title {
+            font-weight: bold;
+            font-size: 12px;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        #ndvi-legend .gradient-bar {
+            height: 18px;
+            width: 100%;
+            border: 1px solid #888;
+            border-radius: 2px;
+            /* 6 равных делений: 1/6 (16.67%) — чёрный ≤0, далее 5 делений по 0.2 */
+            background: linear-gradient(to right,
+                #000000 0%,
+                #000000 16.67%,
+                #a60026 22.5%,
+                #d83128 28.33%,
+                #f46f44 34.17%,
+                #fdb063 40.83%,
+                #fee28e 46.67%,
+                #fdfebc 52.5%,
+                #d5ed8a 58.33%,
+                #a1d77b 65%,
+                #5fba61 70.83%,
+                #18944e 76.67%,
+                #006837 83.33%,
+                #006837 100%
+            );
+        }
+
+        #ndvi-legend .legend-labels {
+            position: relative;
+            height: 14px;
+            margin-top: 4px;
+            font-size: 10px;
+            color: #444;
+        }
+
+        #ndvi-legend .legend-labels span {
+            position: absolute;
+            top: 0;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        #ndvi-legend .label-black {
+            left: 8.33%; /* центр первого (чёрного) деления */
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <button id="home-btn" title="Вернуться к изучаемой территории">К территории</button>
+    <button id="menu-btn">Слои ▼</button>
+
+    <div id="layer-menu">
+        <div class="year-group">
+            <div class="year-title">2026</div>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2026_RGB"> RGB</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2026_NIR"> NIR</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2026_NDVI"> NDVI</label>
+        </div>
+        <div class="year-group">
+            <div class="year-title">2024</div>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2024_RGB"> RGB</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2024_NIR"> NIR</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2024_NDVI"> NDVI</label>
+        </div>
+        <div class="year-group">
+            <div class="year-title">2022</div>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2022_RGB"> RGB</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2022_NIR"> NIR</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2022_NDVI"> NDVI</label>
+        </div>
+        <div class="year-group">
+            <div class="year-title">2020</div>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2020_RGB" checked> RGB</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2020_NIR"> NIR</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2020_NDVI"> NDVI</label>
+        </div>
+        <div class="year-group">
+            <div class="year-title">2018</div>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2018_RGB"> RGB</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2018_NIR"> NIR</label>
+            <label class="layer-label"><input type="radio" name="main-layer" value="2018_NDVI"> NDVI</label>
+        </div>
+    </div>
+
+    <!-- Шкала NDVI: 1 деление чёрного (≤0) + 5 делений от 0 до 1 -->
+    <div id="ndvi-legend">
+        <div class="legend-title">Шкала NDVI</div>
+        <div class="gradient-bar"></div>
+        <div class="legend-labels">
+            <span class="label-black">≤ 0</span>
+            <span style="left: 33.33%;">0.2</span>
+            <span style="left: 50%;">0.4</span>
+            <span style="left: 66.67%;">0.6</span>
+            <span style="left: 83.33%;">0.8</span>
+            <span style="left: 100%; transform: translateX(-100%);">1.0</span>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const width = 1500; 
+        const height = 2100; 
+        const bounds = [[0, 0], [height, width]];
+
+        // Координаты изучаемой территории (для кнопки возврата)
+        const studyBounds = [[1340, 78], [2075, 1179]];
+
+        const map = L.map('map', {
+            crs: L.CRS.Simple,
+            minZoom: 0,    
+            maxZoom: 5,    
+            maxBounds: bounds,             
+            maxBoundsViscosity: 1.0,       
+            attributionControl: false,
+            zoomControl: true 
+        });
+
+        const layers = {
+            "2026_RGB": L.imageOverlay('RGB_2026.png', bounds),
+            "2026_NIR": L.imageOverlay('NIR_Red_Green_2026.png', bounds),
+            "2026_NDVI": L.imageOverlay('NDVI_2026.png', bounds),
+            
+            "2024_RGB": L.imageOverlay('RGB_2024.png', bounds),
+            "2024_NIR": L.imageOverlay('NIR_Red_Green_2024.png', bounds),
+            "2024_NDVI": L.imageOverlay('NDVI_2024.png', bounds),
+            
+            "2022_RGB": L.imageOverlay('RGB_2022.png', bounds),
+            "2022_NIR": L.imageOverlay('NIR_Red_Green_2022.png', bounds),
+            "2022_NDVI": L.imageOverlay('NDVI_2022.png', bounds),
+            
+            "2020_RGB": L.imageOverlay('RGB_2020.png', bounds),
+            "2020_NIR": L.imageOverlay('NIR_Red_Green_2020.png', bounds),
+            "2020_NDVI": L.imageOverlay('NDVI_2020.png', bounds),
+            
+            "2018_RGB": L.imageOverlay('RGB_2018.png', bounds),
+            "2018_NIR": L.imageOverlay('NIR_Red_Green_2018.png', bounds),
+            "2018_NDVI": L.imageOverlay('NDVI_2018.png', bounds)
+        };
+
+        // По умолчанию загружается 2020 RGB
+        let currentLayer = layers["2020_RGB"];
+        currentLayer.addTo(map);
+
+        map.setView([height / 1.2, width / 2], 0);
+
+        // --- ЛОГИКА МЕНЮ ---
+        const menuBtn = document.getElementById('menu-btn');
+        const layerMenu = document.getElementById('layer-menu');
+        const homeBtn = document.getElementById('home-btn');
+        const ndviLegend = document.getElementById('ndvi-legend');
+        
+        function closeMenu() {
+            layerMenu.style.display = 'none';
+            menuBtn.innerHTML = 'Слои ▼';
+        }
+
+        menuBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (layerMenu.style.display === 'block') {
+                closeMenu();
+            } else {
+                layerMenu.style.display = 'block';
+                menuBtn.innerHTML = 'Слои ▲';
+            }
+        });
+
+        // Возврат к изучаемой территории (без отрисовки рамки)
+        homeBtn.addEventListener('click', function() {
+            map.flyToBounds(studyBounds, {
+                padding: [20, 20],
+                duration: 0.8
+            });
+            closeMenu();
+        });
+
+        // Автоматическое закрытие меню при взаимодействии с картой
+        map.on('click', closeMenu);
+        map.on('dragstart', closeMenu);
+        map.on('zoomstart', closeMenu);
+
+        // Переключение слоёв и отображение шкалы NDVI
+        const radioButtons = document.querySelectorAll('input[name="main-layer"]');
+        radioButtons.forEach(radio => {
+            radio.addEventListener('change', function(e) {
+                if (e.target.checked) {
+                    map.removeLayer(currentLayer);
+                    currentLayer = layers[e.target.value];
+                    currentLayer.addTo(map);
+
+                    // Показываем шкалу NDVI только для NDVI-слоёв
+                    if (e.target.value.includes('NDVI')) {
+                        ndviLegend.style.display = 'block';
+                    } else {
+                        ndviLegend.style.display = 'none';
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
